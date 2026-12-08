@@ -23,14 +23,14 @@
   <h2 style="margin:0 0 8px 0;">WR Coach</h2>
 
   <input id="apiKey" type="password" placeholder="Clé API Gemini (enregistrée sur ce tel)" />
-  <button class="small" onclick="saveKey()">Sauvegarder la clé</button>
+  <button id="btnSaveKey" class="small" type="button">Sauvegarder la clé</button>
 
   <input id="photo" type="file" accept="image/*" />
   <input id="note" type="text" placeholder="Précision rapide (optionnel)" />
 
   <div class="row">
-    <button class="draft" onclick="send('draft')">Draft (WW/Yi/Xin)</button>
-    <button onclick="send('game')">Game (Scoreboard)</button>
+    <button id="btnDraft" class="draft" type="button">Draft (WW/Yi/Xin)</button>
+    <button id="btnGame" type="button">Game (Scoreboard)</button>
   </div>
 
   <pre id="out">Importe une photo et appuie sur Draft ou Game.</pre>
@@ -54,12 +54,17 @@ MODE GAME (photo scoreboard) :
 - PIÈGE À ÉVITER : [erreur à éviter au prochain fight]
 `.trim();
 
-    document.getElementById("apiKey").value = localStorage.getItem("wr_gemini_key") || "";
+    const apiKeyInput = document.getElementById("apiKey");
+    const photoInput = document.getElementById("photo");
+    const noteInput = document.getElementById("note");
+    const outBox = document.getElementById("out");
+
+    apiKeyInput.value = localStorage.getItem("wr_gemini_key") || "";
 
     function saveKey() {
-      const k = document.getElementById("apiKey").value.trim();
-      localStorage.setItem("wr_gemini_key", k);
-      document.getElementById("out").textContent = k ? "Clé enregistrée." : "Clé vide.";
+      const key = apiKeyInput.value.trim();
+      localStorage.setItem("wr_gemini_key", key);
+      outBox.textContent = key ? "Clé enregistrée." : "Clé vide.";
     }
 
     function fileToBase64(file) {
@@ -71,19 +76,25 @@ MODE GAME (photo scoreboard) :
       });
     }
 
-    async function send(mode) {
-      const apiKey = (document.getElementById("apiKey").value || localStorage.getItem("wr_gemini_key") || "").trim();
-      const file = document.getElementById("photo").files[0];
-      const note = document.getElementById("note").value.trim();
-      const out = document.getElementById("out");
+    async function send(selectedMode) {
+      const modeLabel = String(selectedMode || "game").toUpperCase();
+      const apiKey = (apiKeyInput.value || localStorage.getItem("wr_gemini_key") || "").trim();
+      const file = photoInput.files[0];
+      const note = noteInput.value.trim();
 
-      if (!apiKey) { out.textContent = "Entre d'abord ta clé API Gemini."; return; }
-      if (!file) { out.textContent = "Choisis une photo d'abord."; return; }
+      if (!apiKey) {
+        outBox.textContent = "Entre d'abord ta clé API Gemini.";
+        return;
+      }
+      if (!file) {
+        outBox.textContent = "Choisis une photo d'abord.";
+        return;
+      }
 
-      out.textContent = "Analyse...";
+      outBox.textContent = "Analyse...";
       try {
         const base64Data = await fileToBase64(file);
-        const promptText = `Mode : ${mode.toUpper()}.${note ? " Note : " + note : ""}`;
+        const promptText = `Mode : ${modeLabel}.${note ? " Note : " + note : ""}`;
 
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -106,15 +117,19 @@ MODE GAME (photo scoreboard) :
 
         const data = await res.json();
         if (!res.ok) {
-          out.textContent = data.error?.message || "Erreur API";
+          outBox.textContent = data.error?.message || "Erreur API";
           return;
         }
-        const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
-        out.textContent = text || "Pas de réponse.";
-      } catch (e) {
-        out.textContent = "Erreur réseau : " + e.message;
+        const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
+        outBox.textContent = text || "Pas de réponse.";
+      } catch (err) {
+        outBox.textContent = "Erreur réseau : " + err.message;
       }
     }
+
+    document.getElementById("btnSaveKey").addEventListener("click", saveKey);
+    document.getElementById("btnDraft").addEventListener("click", () => send("draft"));
+    document.getElementById("btnGame").addEventListener("click", () => send("game"));
   </script>
 </body>
 </html>
